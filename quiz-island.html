@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Quiz Island — Escape the Island</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; }
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+    background: linear-gradient(180deg, #0b3d5c 0%, #0e5a7a 45%, #12877a 100%);
+    color:#fff; overflow:hidden;
+    display:flex; align-items:center; justify-content:center;
+  }
+  #game {
+    position:relative; width:100%; height:100%;
+    max-width:520px; max-height:920px;
+    display:flex; flex-direction:column;
+    padding:20px 18px 26px;
+    background:
+      radial-gradient(ellipse 120% 34% at 50% 108%, #e8c877 0%, #d9a94f 38%, rgba(217,169,79,0) 70%),
+      linear-gradient(180deg, rgba(255,255,255,0.06), rgba(0,0,0,0.12));
+  }
+
+  /* Header HUD */
+  #hud { display:none; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  #hud .lives { font-size:22px; letter-spacing:2px; }
+  #hud .score { font-size:17px; font-weight:700; background:rgba(0,0,0,.35); padding:5px 12px; border-radius:999px; }
+  #progress { display:none; text-align:center; font-size:14px; font-weight:600; letter-spacing:1px; opacity:.95; margin-bottom:8px; }
+  #timerWrap { display:none; height:12px; background:rgba(0,0,0,.4); border-radius:999px; overflow:hidden; margin-bottom:12px; }
+  #timerBar { height:100%; width:100%; border-radius:999px;
+    background: linear-gradient(90deg,#ffd23e,#ff7b2e,#e63b2e);
+    transition: width .1s linear; }
+
+  /* Journey strip — Leo's path to the boat */
+  #journey { display:none; position:relative; height:86px; border-radius:16px; overflow:hidden;
+    background: linear-gradient(180deg, #7ec8e3 0%, #a8dcf0 46%, #f2d492 47%, #eec27a 62%, #2e9bc6 63%, #1b7fa8 100%);
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.35), 0 4px 10px rgba(0,0,0,.25);
+    margin-bottom:14px; }
+  #journey .path { position:absolute; left:6%; right:14%; top:56px; border-top:3px dashed rgba(90,60,10,.55); }
+  #journey .isle { position:absolute; left:2px; top:16px; font-size:34px; }
+  #journey .destBoat { position:absolute; right:4px; top:34px; font-size:36px; animation: bob 2.2s ease-in-out infinite; }
+  #journey .sunJ { position:absolute; right:52px; top:4px; font-size:20px; }
+  /* NOTE: the 🚶 emoji faces LEFT by default, so Leo is flipped to walk right, toward the boat */
+  #leo { position:absolute; top:24px; left:5%; font-size:32px; z-index:2;
+    transform: scaleX(-1);
+    transition: left 1.1s ease-in-out; filter: drop-shadow(0 3px 2px rgba(0,0,0,.35)); }
+  #leo.walking { animation: walkBob .28s ease-in-out infinite; }
+  #leo.hurt { animation: shake .45s ease-in-out; }
+  @keyframes walkBob { 0%,100%{ transform:scaleX(-1) translateY(0) rotate(4deg);} 50%{ transform:scaleX(-1) translateY(-6px) rotate(-4deg);} }
+  @keyframes bob { 0%,100%{ transform:translateY(0) rotate(-2deg);} 50%{ transform:translateY(-4px) rotate(2deg);} }
+  @keyframes shake { 0%,100%{ transform:scaleX(-1) translateX(0);} 20%{ transform:scaleX(-1) translateX(5px);} 40%{ transform:scaleX(-1) translateX(-5px);} 60%{ transform:scaleX(-1) translateX(5px);} 80%{ transform:scaleX(-1) translateX(-5px);} }
+
+  .screen { display:none; flex:1; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  .screen.active { display:flex; }
+
+  /* ---------- START SCREEN / HOMEPAGE ---------- */
+  #startScreen { justify-content:flex-start; padding-top:4px; overflow-y:auto; }
+  #heroScene { position:relative; width:100%; height:196px; border-radius:20px; overflow:hidden; flex:0 0 auto;
+    background: linear-gradient(180deg, #ff9d5c 0%, #ffb56b 26%, #ffd98f 44%, #7ec8e3 45%, #2e9bc6 78%, #1668a0 100%);
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.4), 0 8px 20px rgba(0,0,0,.35); margin-bottom:14px; }
+  #heroScene .sunH { position:absolute; left:50%; top:16px; transform:translateX(-50%); font-size:44px;
+    filter: drop-shadow(0 0 14px rgba(255,210,62,.95)); animation: sunPulse 3s ease-in-out infinite; }
+  @keyframes sunPulse { 0%,100%{ filter: drop-shadow(0 0 10px rgba(255,210,62,.8)); } 50%{ filter: drop-shadow(0 0 20px rgba(255,210,62,1)); } }
+  #heroScene .cloud { position:absolute; font-size:26px; opacity:.92; white-space:nowrap; }
+  #heroScene .cloud.c1 { top:12px; animation: cloudDrift 15s linear infinite; }
+  #heroScene .cloud.c2 { top:38px; font-size:19px; animation: cloudDrift 22s linear infinite reverse; }
+  @keyframes cloudDrift { from{ left:-14%; } to{ left:104%; } }
+  #heroScene .isleH { position:absolute; left:-4px; bottom:26px; font-size:74px; }
+  #heroScene .palmH { position:absolute; left:56px; bottom:64px; font-size:40px; transform: rotate(-10deg); }
+  #heroScene .leoH { position:absolute; left:96px; bottom:38px; font-size:36px; transform: scaleX(-1);
+    animation: walkBob 1.6s ease-in-out infinite; filter: drop-shadow(0 3px 2px rgba(0,0,0,.35)); }
+  #heroScene .boatHwrap { position:absolute; right:26px; bottom:34px; transform: scaleX(-1); }
+  #heroScene .boatH { font-size:46px; display:block; animation: bob 2.4s ease-in-out infinite; }
+  #heroScene .waveRow { position:absolute; left:0; width:200%; font-size:20px; letter-spacing:5px; opacity:.8; white-space:nowrap; }
+  #heroScene .waveRow.w1 { bottom:14px; animation: drift 3.4s linear infinite; }
+  #heroScene .waveRow.w2 { bottom:-2px; animation: drift 5s linear infinite reverse; }
+  @keyframes drift { from{ transform:translateX(0);} to{ transform:translateX(-50%);} }
+  #heroScene .sparkle { position:absolute; font-size:15px; animation: twinkle 1.8s ease-in-out infinite; }
+  @keyframes twinkle { 0%,100%{ opacity:.25; transform:scale(.8);} 50%{ opacity:1; transform:scale(1.2);} }
+
+  h1.title { font-size:47px; line-height:1.02; font-weight:900; letter-spacing:.5px; margin-bottom:4px;
+    animation: titleFloat 3.2s ease-in-out infinite; }
+  h1.title .quizWord { color:#fff; text-shadow:0 3px 0 rgba(0,0,0,.3), 0 6px 14px rgba(0,0,0,.3); }
+  h1.title .accent { background: linear-gradient(180deg,#ffe259,#ffa751);
+    -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+    filter: drop-shadow(0 3px 0 rgba(0,0,0,.25)); }
+  @keyframes titleFloat { 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(-4px);} }
+  .subtitle { font-size:16.5px; font-weight:700; letter-spacing:2.5px; opacity:.97; margin-bottom:13px; text-shadow:0 2px 0 rgba(0,0,0,.25); }
+  .story { font-size:16px; line-height:1.5; background:rgba(0,0,0,.32);
+    border:1.5px solid rgba(255,255,255,.22);
+    border-radius:16px; padding:14px 17px; margin-bottom:14px; max-width:430px; }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-bottom:20px; }
+  .chip { background:rgba(255,255,255,.16); border:1.5px solid rgba(255,255,255,.35);
+    font-size:13.5px; font-weight:700; padding:6px 13px; border-radius:999px; }
+  .bigbtn {
+    background:linear-gradient(180deg,#ffb62e,#ff7b2e); color:#fff; border:none; cursor:pointer;
+    font-size:22px; font-weight:800; letter-spacing:.5px;
+    padding:16px 52px; border-radius:999px; box-shadow:0 6px 0 #c2521a, 0 10px 18px rgba(0,0,0,.35);
+    transition: transform .08s ease, box-shadow .08s ease;
+  }
+  #playBtn { animation: btnPulse 1.6s ease-in-out infinite; }
+  @keyframes btnPulse { 0%,100%{ transform:scale(1);} 50%{ transform:scale(1.05);} }
+  .bigbtn:active { transform:translateY(4px); box-shadow:0 2px 0 #c2521a, 0 4px 8px rgba(0,0,0,.3); animation:none; }
+  .tiny { margin-top:14px; font-size:13px; opacity:.85; }
+
+  /* Question screen */
+  #qScreen { justify-content:flex-start; padding-top:2px; }
+  .qcard { background:rgba(0,0,0,.38); border:2px solid rgba(255,210,62,.55); border-radius:18px;
+    padding:18px 16px; width:100%; margin-bottom:14px; }
+  .qtext { font-size:20px; font-weight:700; line-height:1.4; }
+  .answers { display:flex; flex-direction:column; gap:10px; width:100%; }
+  .ans {
+    background:rgba(255,255,255,.96); color:#123; border:none; cursor:pointer; text-align:left;
+    font-size:16.5px; font-weight:600; padding:13px 15px; border-radius:14px;
+    box-shadow:0 3px 0 rgba(0,0,0,.35); transition: transform .06s ease, background .15s ease;
+    display:flex; align-items:center; gap:10px;
+  }
+  .ans .letter { background:#0e5a7a; color:#fff; font-weight:800; width:28px; height:28px; flex:0 0 28px;
+    border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:15px; }
+  .ans:active { transform:scale(.985); }
+  .ans.correct { background:#37c978; color:#fff; }
+  .ans.correct .letter { background:#1e7d46; }
+  .ans.wrong { background:#e63b2e; color:#fff; }
+  .ans.wrong .letter { background:#8f231a; }
+  .ans.dim { opacity:.55; }
+  #feedback { min-height:28px; font-size:16.5px; font-weight:800; margin-top:12px; text-shadow:0 2px 0 rgba(0,0,0,.3); line-height:1.35; }
+
+  /* Win scene — Leo sails away */
+  #winScene { position:relative; width:100%; height:150px; border-radius:18px; overflow:hidden; margin-bottom:16px;
+    background: linear-gradient(180deg, #ff9d5c 0%, #ffc46b 34%, #ffe3a3 46%, #2e9bc6 47%, #1668a0 100%);
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.35), 0 4px 12px rgba(0,0,0,.3); }
+  #winScene .isleW { position:absolute; left:2px; top:52px; font-size:42px; }
+  #winScene .sunW { position:absolute; left:50%; top:8px; transform:translateX(-50%); font-size:34px; }
+  #winScene .waveRow { position:absolute; left:0; width:200%; font-size:22px; letter-spacing:6px; opacity:.75; white-space:nowrap; }
+  #winScene .waveRow.w1 { top:96px; animation: drift 3.2s linear infinite; }
+  #winScene .waveRow.w2 { top:118px; animation: drift 4.6s linear infinite reverse; }
+  #sailGroup { position:absolute; top:52px; left:12%; animation: sailAway 5.5s ease-in 1.4s forwards; }
+  /* 🚤 also faces left by default — flip it so the boat sails forwards, to the right */
+  #sailGroup .flip { transform: scaleX(-1); }
+  #sailBoat { font-size:52px; animation: bob 1.6s ease-in-out infinite; position:relative; }
+  #sailLeo { position:absolute; left:8px; top:-26px; font-size:30px; animation: waveHand .5s ease-in-out infinite; transform-origin: bottom center; }
+  @keyframes sailAway { 0%{ left:12%; opacity:1;} 80%{ opacity:1;} 100%{ left:104%; opacity:.9;} }
+  @keyframes waveHand { 0%,100%{ transform:rotate(-8deg);} 50%{ transform:rotate(10deg) translateY(-2px);} }
+  .wake { position:absolute; top:104px; left:10%; font-size:20px; opacity:.8; animation: wakeFade 5.5s ease-in 1.4s forwards; }
+  @keyframes wakeFade { 0%{ opacity:0;} 15%{ opacity:.85;} 100%{ opacity:0; left:60%; } }
+
+  .emoji-big { font-size:74px; margin-bottom:10px; }
+  .endtitle { font-size:34px; font-weight:900; margin-bottom:8px; text-shadow:0 3px 0 rgba(0,0,0,.25); }
+  .endtext { font-size:16.5px; line-height:1.5; max-width:400px; margin-bottom:18px; opacity:.97; }
+  .finalscore { font-size:20px; font-weight:800; background:rgba(0,0,0,.35);
+    padding:8px 20px; border-radius:999px; margin-bottom:22px; }
+</style>
+</head>
+<body>
+<div id="game">
+
+  <div id="hud">
+    <div class="lives" id="lives">❤️❤️❤️</div>
+    <div class="score">⭐ <span id="score">0</span></div>
+  </div>
+  <div id="progress">CHALLENGE 1 OF 8</div>
+  <div id="timerWrap"><div id="timerBar"></div></div>
+
+  <div id="journey">
+    <div class="sunJ">🌤️</div>
+    <div class="isle">🏝️</div>
+    <div class="path"></div>
+    <div id="leo">🚶</div>
+    <div class="destBoat">🚤</div>
+  </div>
+
+  <!-- START / HOMEPAGE -->
+  <div class="screen active" id="startScreen">
+    <div id="heroScene">
+      <div class="sunH">🌞</div>
+      <div class="cloud c1">☁️</div>
+      <div class="cloud c2">☁️</div>
+      <div class="sparkle" style="left:18%; top:20px;">✨</div>
+      <div class="sparkle" style="right:16%; top:52px; animation-delay:.7s;">✨</div>
+      <div class="isleH">🏝️</div>
+      <div class="palmH">🌴</div>
+      <div class="leoH">🚶</div>
+      <div class="boatHwrap"><span class="boatH">🚤</span></div>
+      <div class="waveRow w1">🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊</div>
+      <div class="waveRow w2">🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊</div>
+    </div>
+    <h1 class="title"><span class="quizWord">QUIZ</span> <span class="accent">ISLAND</span></h1>
+    <div class="subtitle">— ESCAPE THE ISLAND —</div>
+    <div class="story">
+      Leo is stranded on a desert island, and the rescue boat is waiting at the far shore.
+      Guide him across <b>8 tough challenges</b> — every correct answer walks him closer to the boat.
+      Each wrong answer costs a life… lose all 3 and Leo stays on the island!
+    </div>
+    <div class="chips">
+      <span class="chip">🧭 8 Challenges</span>
+      <span class="chip">❤️ 3 Lives</span>
+      <span class="chip">⏱️ 20s Each</span>
+      <span class="chip">🏆 Expert Level</span>
+    </div>
+    <button class="bigbtn" id="playBtn">▶ &nbsp;PLAY</button>
+    <div class="tiny">Can you get Leo off the island? 🌅</div>
+  </div>
+
+  <!-- QUESTION -->
+  <div class="screen" id="qScreen">
+    <div class="qcard"><div class="qtext" id="qText"></div></div>
+    <div class="answers" id="answers"></div>
+    <div id="feedback"></div>
+  </div>
+
+  <!-- WIN -->
+  <div class="screen" id="winScreen">
+    <div id="winScene">
+      <div class="sunW">🌅</div>
+      <div class="isleW">🏝️</div>
+      <div class="waveRow w1">🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊</div>
+      <div class="waveRow w2">🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊🌊</div>
+      <div class="wake">〰️〰️〰️</div>
+      <div id="sailGroup">
+        <div class="flip">
+          <div id="sailBoat">🚤<span id="sailLeo">🙋</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="endtitle">LEO ESCAPED! 🎉</div>
+    <div class="endtext">Leo climbed aboard and sailed into the sunset. You guided him through every challenge — island legend status: unlocked.</div>
+    <div class="finalscore">⭐ Final score: <span class="finalScoreVal">0</span></div>
+    <button class="bigbtn" id="againBtn1">↻ &nbsp;PLAY AGAIN</button>
+  </div>
+
+  <!-- LOSE -->
+  <div class="screen" id="loseScreen">
+    <div class="emoji-big">🌧️🏝️</div>
+    <div class="endtitle">STRANDED!</div>
+    <div class="endtext">The rescue boat sailed without Leo… but a new boat comes tomorrow. Learn from the island and try again!</div>
+    <div class="finalscore">⭐ Final score: <span class="finalScoreVal">0</span></div>
+    <button class="bigbtn" id="againBtn2">↻ &nbsp;TRY AGAIN</button>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var QUESTIONS = [
+    { q:"The rescue beach is NORTH of Leo's camp. It's sunrise — the sun rises in the east. To walk north, where should the sun be?",
+      a:["In front of him","Behind him","On his right side","On his left side"], correct:2,
+      fact:"Facing north, the rising sun (east) is on your right." },
+    { q:"Leo is rationing his water. Roughly how long can a person survive with NO water at all?",
+      a:["About 3 hours","About 3 days","About 3 weeks","About 30 days"], correct:1,
+      fact:"The survival 'rule of 3s': about 3 days without water." },
+    { q:"Everything is damp after rain. What is the BEST thing to start Leo's fire?",
+      a:["Green palm leaves","Wet bark strips","Dry coconut husk fibres","A pile of sand"], correct:2,
+      fact:"Dry coconut husk fibres catch a spark fast — perfect tinder." },
+    { q:"Leo needs a rescue loop that will NEVER slip or jam. Which knot is called the 'king of knots'?",
+      a:["Granny knot","Bowline","Overhand knot","Reef knot"], correct:1,
+      fact:"The bowline makes a fixed loop that won't slip — the rescue knot." },
+    { q:"Night falls. Which star can Leo follow to walk north?",
+      a:["Sirius, the brightest star","Venus, the evening star","Polaris, the North Star","The red star Betelgeuse"], correct:2,
+      fact:"Polaris sits almost exactly above the North Pole." },
+    { q:"Lost at sea on his raft, which sign tells Leo land is NEAR?",
+      a:["The waves get bigger","Sea birds flying in one direction at dawn","The water turns warmer","Fish jump more often"], correct:1,
+      fact:"Birds fly out to sea at dawn and return to land at dusk." },
+    { q:"Leo cuts his leg on a sharp rock and it's bleeding heavily. What is the FIRST thing to do?",
+      a:["Wash it in the sea","Run back to camp for help","Press firmly on the wound with cloth","Tie a tight band above the knee and leave it"], correct:2,
+      fact:"Firm, direct pressure is the first step for heavy bleeding." },
+    { q:"A rescue ship passes in the dark! How does Leo flash SOS with his torch?",
+      a:["Flash it non-stop","3 short, 3 long, 3 short","2 short, 2 long, repeat","Wave it in a big circle"], correct:1,
+      fact:"SOS in Morse: ··· ––– ··· — three short, three long, three short." }
+  ];
+  var TIME_PER_Q = 20, POINTS = 100;
+  var LEO_START = 5, LEO_END = 80; // % along the journey strip
+
+  var state = { idx:0, lives:3, score:0, correctCount:0, timer:null, timeLeft:0, locked:false };
+
+  var el = function(id){ return document.getElementById(id); };
+  var screens = { start:el('startScreen'), q:el('qScreen'), win:el('winScreen'), lose:el('loseScreen') };
+
+  // Tiny WebAudio beeps (no audio files needed)
+  var AC = null;
+  function beep(freq, dur, type){
+    try{
+      if(!AC) AC = new (window.AudioContext||window.webkitAudioContext)();
+      var o = AC.createOscillator(), g = AC.createGain();
+      o.type = type||'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.12, AC.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
+      o.connect(g); g.connect(AC.destination); o.start(); o.stop(AC.currentTime + dur);
+    }catch(e){}
+  }
+  function sndGood(){ beep(660,0.12,'sine'); setTimeout(function(){ beep(880,0.18,'sine'); },110); }
+  function sndBad(){ beep(200,0.25,'sawtooth'); }
+  function sndClick(){ beep(440,0.06,'square'); }
+  function sndWin(){ [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){ beep(f,0.22,'sine'); }, i*160); }); }
+
+  function show(name){
+    for(var k in screens) screens[k].classList.toggle('active', k===name);
+    var inGame = (name==='q');
+    el('hud').style.display = inGame ? 'flex' : 'none';
+    el('progress').style.display = inGame ? 'block' : 'none';
+    el('timerWrap').style.display = inGame ? 'block' : 'none';
+    el('journey').style.display = inGame ? 'block' : 'none';
+  }
+  function renderHud(){
+    var hearts = '';
+    for(var i=0;i<3;i++) hearts += (i < state.lives) ? '❤️' : '🖤';
+    el('lives').textContent = hearts;
+    el('score').textContent = state.score;
+  }
+  function leoToStep(steps, animate){
+    var leo = el('leo');
+    var pct = LEO_START + (LEO_END - LEO_START) * (steps / QUESTIONS.length);
+    if(animate){
+      leo.classList.add('walking');
+      setTimeout(function(){ leo.classList.remove('walking'); }, 1200);
+    }
+    leo.style.left = pct + '%';
+  }
+  function leoHurt(){
+    var leo = el('leo');
+    leo.classList.add('hurt');
+    setTimeout(function(){ leo.classList.remove('hurt'); }, 500);
+  }
+  function stopTimer(){ if(state.timer){ clearInterval(state.timer); state.timer = null; } }
+
+  function startTimer(){
+    stopTimer();
+    state.timeLeft = TIME_PER_Q;
+    el('timerBar').style.width = '100%';
+    var started = Date.now();
+    state.timer = setInterval(function(){
+      var elapsed = (Date.now() - started) / 1000;
+      state.timeLeft = Math.max(0, TIME_PER_Q - elapsed);
+      el('timerBar').style.width = (state.timeLeft / TIME_PER_Q * 100) + '%';
+      if(state.timeLeft <= 0){ stopTimer(); onTimeout(); }
+    }, 100);
+  }
+
+  function askQuestion(){
+    state.locked = false;
+    var item = QUESTIONS[state.idx];
+    el('progress').textContent = 'CHALLENGE ' + (state.idx+1) + ' OF ' + QUESTIONS.length;
+    el('qText').textContent = item.q;
+    el('feedback').textContent = '';
+    var box = el('answers'); box.innerHTML = '';
+    var letters = ['A','B','C','D'];
+    item.a.forEach(function(text, i){
+      var b = document.createElement('button');
+      b.className = 'ans';
+      b.innerHTML = '<span class="letter">' + letters[i] + '</span><span></span>';
+      b.lastChild.textContent = text;
+      b.addEventListener('click', function(){ answer(i, b); });
+      box.appendChild(b);
+    });
+    renderHud();
+    show('q');
+    startTimer();
+  }
+
+  function reveal(correctIdx, pickedIdx){
+    var btns = el('answers').children;
+    for(var i=0;i<btns.length;i++){
+      if(i === correctIdx) btns[i].classList.add('correct');
+      else if(i === pickedIdx) btns[i].classList.add('wrong');
+      else btns[i].classList.add('dim');
+    }
+  }
+
+  function answer(i, btn){
+    if(state.locked) return;
+    state.locked = true; stopTimer();
+    var item = QUESTIONS[state.idx];
+    if(i === item.correct){
+      var bonus = Math.round(state.timeLeft * 2);
+      state.score += POINTS + bonus;
+      state.correctCount++;
+      reveal(item.correct, -1);
+      el('feedback').textContent = '✅ Correct! +' + (POINTS + bonus) + ' — Leo moves closer! ' + item.fact;
+      sndGood();
+      leoToStep(state.correctCount, true);
+    } else {
+      state.lives--;
+      reveal(item.correct, i);
+      el('feedback').textContent = '❌ Oh no! ' + item.fact;
+      sndBad();
+      leoHurt();
+    }
+    renderHud();
+    setTimeout(next, 2300);
+  }
+
+  function onTimeout(){
+    if(state.locked) return;
+    state.locked = true;
+    var item = QUESTIONS[state.idx];
+    state.lives--;
+    reveal(item.correct, -1);
+    el('feedback').textContent = '⏰ Too slow! ' + item.fact;
+    sndBad();
+    leoHurt();
+    renderHud();
+    setTimeout(next, 2300);
+  }
+
+  function next(){
+    if(state.lives <= 0){ endGame(false); return; }
+    state.idx++;
+    if(state.idx >= QUESTIONS.length){ endGame(true); return; }
+    askQuestion();
+  }
+
+  function endGame(won){
+    stopTimer();
+    var vals = document.querySelectorAll('.finalScoreVal');
+    for(var i=0;i<vals.length;i++) vals[i].textContent = state.score;
+    show(won ? 'win' : 'lose');
+    if(won) sndWin();
+  }
+
+  function startGame(){
+    state.idx = 0; state.lives = 3; state.score = 0; state.correctCount = 0; state.locked = false;
+    var leo = el('leo');
+    leo.style.transition = 'none';
+    leo.style.left = LEO_START + '%';
+    // force reflow so the reset is instant, then restore the smooth transition
+    void leo.offsetWidth;
+    leo.style.transition = '';
+    sndClick();
+    askQuestion();
+  }
+
+  el('playBtn').addEventListener('click', startGame);
+  el('againBtn1').addEventListener('click', startGame);
+  el('againBtn2').addEventListener('click', startGame);
+})();
+</script>
+</body>
+</html>
